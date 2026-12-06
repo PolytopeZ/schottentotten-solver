@@ -1,0 +1,1 @@
+# schottentotten-solver
