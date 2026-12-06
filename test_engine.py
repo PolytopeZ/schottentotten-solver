@@ -3,7 +3,7 @@ import random
 import sys
 
 from engine import (
-    N_CARDS, N_STONES, can_claim, card, legal_actions, new_game, play, score, won,
+    N_CARDS, can_claim, card, legal_actions, new_game, observe, play, score, won,
 )
 
 
@@ -74,6 +74,13 @@ def test_win_conditions():
     assert not won([0, 0, _, 0, 0, _, 1, 1, 1], 0)
     assert won([0, _, 0, _, 0, _, 0, _, 0], 0)
     assert not won([0, _, 0, _, 0, _, 0, _, _], 0)
+
+
+def test_observe_hides_hidden_cards():
+    s = new_game(3)
+    obs = observe(s, 1)
+    assert obs["hand"] == s.hands[1] and obs["opp_hand_size"] == len(s.hands[0])
+    assert "deck" not in obs and "hands" not in obs
 
 
 def check_invariants(s):
