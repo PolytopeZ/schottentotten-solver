@@ -1,5 +1,5 @@
 """Arena tests. Run: python test_arena.py (pytest also picks them up)."""
-from agents import RandomAgent
+from agents import HeuristicAgent, RandomAgent
 from arena import match
 
 
@@ -12,6 +12,11 @@ def test_match_is_reproducible_and_counts_every_game():
     wins, draws, seat0 = results(5)
     assert results(5) == (wins, draws, seat0)
     assert sum(wins) + draws == 100 and seat0 <= 100
+
+
+def test_heuristic_beats_random():
+    r = match(HeuristicAgent(1), RandomAgent(2), games=100, seed=3)
+    assert r["wins"][0] >= 90, r
 
 
 def test_illegal_action_is_rejected():

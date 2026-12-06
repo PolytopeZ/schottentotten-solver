@@ -1,9 +1,10 @@
 """Engine tests. Run: python test_engine.py (pytest also picks them up)."""
 import random
 import sys
+from itertools import combinations
 
 from engine import (
-    N_CARDS, can_claim, card, legal_actions, new_game, observe, play, score, won,
+    FORMATIONS, N_CARDS, can_claim, card, legal_actions, new_game, observe, play, score, won,
 )
 
 
@@ -61,6 +62,48 @@ def test_early_claim_needs_proof():
 def test_early_claim_against_empty_side():
     assert can_claim(board({(0, 0): [card(0, 7), card(0, 8), card(0, 9)]}), 0, 0)  # tie at best
     assert not can_claim(board({(0, 0): [card(0, 9), card(1, 9), card(2, 9)]}), 0, 0)
+
+
+def brute_force_can_claim(s, i, p):
+    """The claim rule written naively, to check the faster engine version."""
+    mine, theirs = s.sides[i][p], s.sides[i][1 - p]
+    if s.owner[i] is not None or len(mine) < 3:
+        return False
+    if len(theirs) == 3:
+        return score(mine) > score(theirs) or (
+            score(mine) == score(theirs) and s.done_at[i][p] < s.done_at[i][1 - p])
+    on_table = {c for st in s.sides for side in st for c in side}
+    unseen = [c for c in range(N_CARDS) if c not in on_table]
+    return all(score(theirs + list(x)) <= score(mine)
+               for x in combinations(unseen, 3 - len(theirs)))
+
+
+def test_can_claim_matches_brute_force():
+    rng, checked = random.Random(7), 0
+    for g in range(60):
+        s = new_game(g)
+        while not s.over:
+            for i in range(9):
+                for p in (0, 1):
+                    if len(s.sides[i][p]) == 3 and s.owner[i] is None:
+                        assert can_claim(s, i, p) == brute_force_can_claim(s, i, p), (g, i, p)
+                        checked += 1
+            play(s, rng.choice(legal_actions(s)))
+    assert checked > 100, checked
+
+
+def test_claim_against_empty_side_matches_brute_force():
+    rng, outcomes = random.Random(11), set()
+    for _ in range(300):
+        mine = list(rng.choice(FORMATIONS[:300])[1])  # strong: straight flushes, high kinds
+        rest = [c for c in range(N_CARDS) if c not in mine]
+        s = board({(0, 0): mine})
+        for c in rng.sample(rest, rng.randrange(48)):  # random other cards on the table
+            s.sides[rng.randrange(1, 9)][rng.randrange(2)].append(c)
+        got = can_claim(s, 0, 0)
+        assert got == brute_force_can_claim(s, 0, 0), (mine, s.sides)
+        outcomes.add(got)
+    assert outcomes == {True, False}
 
 
 def test_incomplete_own_side_cannot_claim():

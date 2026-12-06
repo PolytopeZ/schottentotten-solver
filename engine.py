@@ -56,6 +56,10 @@ def score(cards):
     return _score(tuple(sorted(cards)))
 
 
+# Every 3-card formation as (score, cards), strongest first.
+FORMATIONS = sorted(((score(f), f) for f in combinations(range(N_CARDS), 3)), reverse=True)
+
+
 @dataclass
 class State:
     deck: list
@@ -109,10 +113,15 @@ def can_claim(s, i, p):
         t = score(theirs)
         return target > t or (target == t and s.done_at[i][p] < s.done_at[i][1 - p])
     on_table = {c for stone in s.sides for side in stone for c in side}
+    if not theirs:  # strongest first: blocked by the first formation still fully unseen
+        for sc, f in FORMATIONS:
+            if sc <= target:
+                return True
+            if not any(c in on_table for c in f):
+                return False
+        return True
     unseen = [c for c in range(N_CARDS) if c not in on_table]
-    # ponytail: brute force, worst case C(48,3) combos for an empty side; scan formations
-    # in score order if profiling (M5) says so.
-    return not any(
+    return not any(  # 1 or 2 cards missing: at most C(48,2) combos
         score(theirs + list(extra)) > target
         for extra in combinations(unseen, 3 - len(theirs))
     )
